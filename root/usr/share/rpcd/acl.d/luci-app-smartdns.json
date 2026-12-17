@@ -4,18 +4,30 @@
 		"read": {
 			"cgi-io": [ "exec" ],
 			"file": {
-				"/etc/smartdns/*": [ "read" ],
+				"/etc/smartdns/custom.conf": [ "read" ],
+				"/etc/smartdns/address.conf": [ "read" ],
+				"/etc/smartdns/blacklist-ip.conf": [ "read" ],
+				"/etc/smartdns/domain-block.list": [ "read" ],
+				"/etc/smartdns/domain-forwarding.list": [ "read" ],
+				"/usr/lib/smartdns_ui.so": [ "list" ],
+				"/usr/lib64/smartdns/smartdns_ui.so": [ "list" ],
+				"/usr/libexec/smartdns-status": [ "exec" ],
 				"/usr/libexec/smartdns-call tail": [ "exec" ],
 				"/usr/libexec/smartdns-call clear_log": [ "exec" ]
-			},
-			"ubus": {
-				"service": [ "list" ]
 			},
 			"uci": [ "smartdns" ]
 		},
 		"write": {
 			"file": {
-				"/etc/smartdns/*": [ "write" ],
+				"/etc/smartdns/custom.conf": [ "write" ],
+				"/etc/smartdns/address.conf": [ "write" ],
+				"/etc/smartdns/blacklist-ip.conf": [ "write" ],
+				"/etc/smartdns/domain-block.list": [ "write" ],
+				"/etc/smartdns/domain-forwarding.list": [ "write" ],
+				"/etc/smartdns/conf.d/*": [ "write" ],
+				"/etc/smartdns/domain-set/*": [ "write" ],
+				"/etc/smartdns/download/*": [ "write" ],
+				"/etc/smartdns/ip-set/*": [ "write" ],
 				"/etc/init.d/smartdns restart": [ "exec" ],
 				"/etc/init.d/smartdns updatefiles": [ "exec" ]
 			},
