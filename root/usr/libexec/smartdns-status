@@ -1,0 +1,93 @@
+#!/bin/sh
+#
+# Copyright (C) 2018-2025 Ruilin Peng (Nick) <pymumu@gmail.com>.
+#
+# smartdns is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# smartdns is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+# Status line for the LuCI page: "<state> <port> <Web UI address>", asks SmartDNS a real question on its port.
+#   disabled   not enabled in /etc/config/smartdns
+#   working    SmartDNS answers
+#   starting   running for less than 60 seconds and not answering yet
+#   unchecked  running and bound to a device, loopback is not served so no answer can be expected
+#   silent     not running or not answering
+
+CONF_FILE="/var/etc/smartdns/smartdns.conf"
+
+get() {
+	uci -q get "smartdns.@smartdns[0].$1"
+}
+
+# The last smartdns-ui.ip wins, including a value set in an included file.
+ui_address() {
+	[ "$(get ui)" = "1" ] || return
+	awk 'function scan(file, depth,    line, opt) {
+			if (!file || active[file] || depth > 16)
+				return
+			active[file] = 1
+			while ((getline line < file) > 0) {
+				sub(/^[[:space:]]+/, "", line)
+				if (line !~ /^(conf-file|smartdns-ui\.ip)[[:space:]]/)
+					continue
+				opt = line
+				sub(/[[:space:]].*$/, "", opt)
+				sub(/^[^[:space:]]+[[:space:]]+/, "", line)
+				if (line ~ /^"/) {
+					sub(/^"/, "", line)
+					sub(/".*$/, "", line)
+				} else if (line ~ /^\047/) {
+					sub(/^\047/, "", line)
+					sub(/\047.*$/, "", line)
+				} else {
+					sub(/[[:space:]].*$/, "", line)
+				}
+				if (opt == "conf-file")
+					scan(line, depth + 1)
+				else
+					address = line
+			}
+			close(file)
+			delete active[file]
+		}
+		BEGIN { scan(ARGV[1], 0); print address }' "$CONF_FILE"
+}
+
+report() {
+	printf '%s %s %s\n' "$1" "$port" "$(ui_address)"
+	exit 0
+}
+
+port="$(get port)"
+port="${port:-53}"
+
+[ "$(get enabled)" = "1" ] || report disabled
+
+pid="$(ubus call service list '{"name":"smartdns"}' | jsonfilter -e '@.smartdns.instances.smartdns.pid')"
+case "$pid" in
+	''|*[!0-9]*) report silent ;;
+esac
+
+# BusyBox nslookup emits Server: on receipt of a reply, including SERVFAIL and NXDOMAIN.
+nslookup -type=soa -timeout=2 -retry=1 local "127.0.0.1:$port" 2>&1 | grep -q '^Server:' && report working
+
+[ "$(get bind_device)" != "1" ] || report unchecked
+
+# After the parenthesized command name, field 22 is the 20th remaining field.
+read -r up _ < /proc/uptime || report silent
+stat="$(cat "/proc/$pid/stat" 2>/dev/null)" || report silent
+set -- ${stat##*) }
+case "${20}" in
+	''|*[!0-9]*) report silent ;;
+esac
+[ "$((${up%.*} - ${20} / 100))" -ge 60 ] || report starting
+report silent

@@ -30,6 +30,26 @@ config PACKAGE_$(PKG_NAME)_INCLUDE_smartdns_ui
 	default n
 endef
 
+define Package/$(PKG_NAME)/postinst
+[ "$${IPKG_NO_SCRIPT}" = "1" ] && exit 0
+
+# Remove files from the former Lua package that would shadow the JavaScript view.
+rm -f "$${IPKG_INSTROOT}/usr/lib/lua/luci/controller/smartdns.lua" \
+	"$${IPKG_INSTROOT}/usr/lib/lua/luci/model/smartdns.lua" \
+	"$${IPKG_INSTROOT}/usr/lib/lua/luci/model/cbi/smartdns/smartdns.lua" \
+	"$${IPKG_INSTROOT}/usr/lib/lua/luci/model/cbi/smartdns/upstream.lua" \
+	"$${IPKG_INSTROOT}/usr/lib/lua/luci/view/smartdns/smartdns_status.htm"
+rmdir "$${IPKG_INSTROOT}/usr/lib/lua/luci/model/cbi/smartdns" \
+	"$${IPKG_INSTROOT}/usr/lib/lua/luci/view/smartdns" 2>/dev/null
+
+[ -n "$${IPKG_INSTROOT}" ] || {
+	rm -f /tmp/luci-indexcache*
+	rm -rf /tmp/luci-modulecache/
+	/etc/init.d/rpcd reload 2>/dev/null
+}
+exit 0
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature
